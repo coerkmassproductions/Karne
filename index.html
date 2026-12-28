@@ -164,7 +164,14 @@ function hesapla() {
     return { u, verenler, satirlar };
   });
 }
-const genelOrt = S => { const t = S.flatMap(s => s.satirlar.flatMap(r => r.p)); return (t.reduce((a, b) => a + b, 0) / t.length).toFixed(1); };
+// Alınan tüm puanların ortalamasına göre sıralama; 1 ondalıkta eşit olanlar aynı sırayı paylaşır.
+function siralama(S) {
+  const l = S.map(s => {
+    const p = s.satirlar.flatMap(r => r.p);
+    return { ad: s.u.ad, puan: (p.reduce((a, b) => a + b, 0) / p.length).toFixed(1) };
+  }).sort((a, b) => b.puan - a.puan || a.ad.localeCompare(b.ad, "tr"));
+  return l.map(x => `${l.findIndex(y => y.puan === x.puan) + 1}. ${x.ad} — ${x.puan} puan`);
+}
 function uc(s, sec) {
   const x = sec(...s.satirlar.map(r => r.olcu)), l = s.satirlar.filter(r => r.olcu === x).map(r => r.t);
   return `${l.slice(0, 3).join(", ")}${l.length > 3 ? ` ve ${l.length - 3} özellik daha` : ""} (fark ${x})`;
@@ -184,7 +191,7 @@ function sahneEkrani(a) {
   ${dugme("atla", "Atla", "ana")}`);
 }
 function ozetEkrani(a) {
-  ciz(a, `<h1>Karne: Genel Özet</h1><section>${D.tur}. tur genel ortalaması<div class="kod">${genelOrt(hesapla())}</div></section>
+  ciz(a, `<h1>Karne: Genel Özet</h1><h2>${D.tur}. tur sıralaması</h2><section>${siralama(hesapla()).map(x => `<h3>${esc(x)}</h3>`).join("")}</section>
   ${dugme("kopyala", "Metni Kopyala", "sec")} ${dugme("yeniTur", "Yeni Tur", "ana")}${dugme("profilim", "Profilim")} ${dugme("cik", "Ana ekrana dön")}`);
 }
 function atlaDurumu() {
@@ -206,7 +213,7 @@ function metin() {
   return `Karne, oda ${D.kod}, ${D.tur}. tur\n` + S.map(s => `\n${s.u.ad}\n` + s.satirlar.map(r =>
     `${r.t}: ${s.verenler.map((v, i) => `${v.ad} ${r.p[i]}`).join(", ")} | çevre ${r.ort.toFixed(1)}, öz ${r.oz}, fark ${isaretli(r.fark)}`).join("\n")
     + `\nEn çok tartışılan: ${uc(s, Math.max)}\nEn çok uzlaşılan: ${uc(s, Math.min)}`).join("\n")
-    + `\n\nGenel ortalama: ${genelOrt(S)}`;
+    + `\n\nSıralama\n${siralama(S).join("\n")}`;
 }
 
 /* ---------- Olaylar ---------- */
