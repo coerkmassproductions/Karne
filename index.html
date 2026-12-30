@@ -38,13 +38,24 @@ th,td{padding:7px 4px;text-align:right;border-bottom:1px solid var(--cizgi)}
 th:first-child,td:first-child{text-align:left}
 .arti{color:var(--iyi)}.eksi{color:var(--kotu)}
 #mesaj{position:fixed;left:16px;right:16px;bottom:calc(16px + env(safe-area-inset-bottom));background:var(--yazi);color:var(--bg);padding:12px;border-radius:12px;display:none}
+.alt{position:sticky;bottom:env(safe-area-inset-bottom);display:flex;gap:8px;background:var(--bg);padding:8px 0}.alt .ana{margin:0;flex:2}
+.sira button{font-size:.85rem;padding:8px}
 </style>
 </head>
 <body>
 <main id="app"></main>
 <div id="mesaj" role="status"></div>
 <script>
-const HEPSI = ["Zeka","Mizah","Güvenilirlik","Sadakat","Sabır","Sorumluluk","Çalışkanlık","Cesaret","Empati","İletişim","Olgunluk","Pratiklik","Özgüven","Samimiyet"];
+const KAT = {
+  "Sosyal & İfade": ["İletişim","Sözlü ifade","Samimiyet","Sınır koyma","Mizah toleransı","Ekip uyumu"],
+  "Karakter & Zihin": ["Sözünün ağırlığı","Özeleştiri kapasitesi","Tutarlılık","Kriz soğukkanlılığı","Entelektüel dürüstlük","Ego kontrolü","Vefa","Sorumluluk alma","Güvenilirlik"],
+  "Yetenek & Beceri": ["Oyunculuk/taklit","Yazılı ifade","Sportiflik","Müzik/enstrüman","Hikaye anlatımı","Pratik tamir/kurulum"],
+  "Yaşam & Pratik": ["Düzen","Zaman yönetimi","Uyum/esneklik","İnisiyatif"]
+};
+const HEPSI = Object.values(KAT).flat();
+const HIZLI = ["İletişim","Mizah toleransı","Güvenilirlik","Vefa","Tutarlılık","Hikaye anlatımı","Sportiflik","Zaman yönetimi"];
+const gruplar = l => [...Object.entries(KAT), ["Diğer & Özel", l.filter(t => !HEPSI.includes(t))]]
+  .map(([k, v]) => [k, v.filter(t => l.includes(t))]).filter(g => g[1].length);
 const app = document.getElementById("app");
 const oku = (k, v) => { try { return JSON.parse(localStorage.getItem("karne_" + k) ?? localStorage.getItem("ayna_" + k)) ?? v; } catch { return v; } };
 const yaz = (k, v) => { try { localStorage.setItem("karne_" + k, JSON.stringify(v)); } catch {} };
@@ -52,7 +63,7 @@ const uuid = () => "10000000-1000-4000-8000-100000000000".replace(/[018]/g, c =>
 const cihaz = oku("cihaz") || uuid(); yaz("cihaz", cihaz);
 const esc = s => String(s).replace(/[&<>"']/g, c => "&#" + c.charCodeAt(0) + ";");
 let db, kod = oku("kod"), ad = oku("ad", ""), profil = oku("profil", {});
-let D = null, ekran = "", kanal, secili = [...HEPSI], liste = [...HEPSI], taslak = {}, hedefNo = 0, form = {}, sonraki, kisi = 4, sorguNo = 0, uygulanan = 0, bitis = 0;
+let D = null, ekran = "", kanal, secili = [...HEPSI], liste = [...HEPSI], taslak = {}, hedefNo = 0, katNo = 0, form = {}, sonraki, kisi = 4, sorguNo = 0, uygulanan = 0, bitis = 0;
 
 function bildir(m) {
   const e = document.getElementById("mesaj");
@@ -76,8 +87,8 @@ function anaEkran() {
   ${dugme("kur", "Yeni oda kur", "sec")} ${Object.keys(profil).length ? dugme("profilim", "Profilim") : ""}`);
 }
 function kurEkrani() {
-  ciz("kur", `<h2>Kaç kişi oynayacak?</h2><div class="sira">${[2,3,4].map(n => dugme("kisi", n + " kişi", n === kisi ? "sec" : "", n)).join("")}</div><h2>Özellikleri seçin</h2><div class="sira">${dugme("tam", "Tümü (14)")}${dugme("hizli", "Hızlı Mod (8)")}</div>
-  <section>${liste.map(t => dugme("sec", (secili.includes(t) ? "✓ " : "") + esc(t), secili.includes(t) ? "sec" : "", t)).join(" ")}</section>
+  ciz("kur", `<h2>Kaç kişi oynayacak?</h2><div class="sira">${[2,3,4].map(n => dugme("kisi", n + " kişi", n === kisi ? "sec" : "", n)).join("")}</div><h2>Özellikleri seçin</h2><div class="sira">${dugme("tam", `Tümü (${HEPSI.length})`)}${dugme("hizli", "Hızlı Mod (8)")}</div>
+  ${gruplar(liste).map(([k, v]) => `<section><h3>${k}</h3>${v.map(t => dugme("sec", (secili.includes(t) ? "✓ " : "") + esc(t), secili.includes(t) ? "sec" : "", t)).join(" ")}</section>`).join("")}
   <input id="yeni" maxlength="30" placeholder="Özel özellik adı">${dugme("ekle", "Özellik ekle")}
   ${dugme("olustur", `Odayı oluştur (${secili.length} özellik)`, "ana")}${dugme("ana", "Geri")}`);
 }
@@ -90,7 +101,7 @@ function profilEkrani(ozellikler, devam) {
   sonraki = devam;
   form = Object.fromEntries(ozellikler.map(t => [t, profil[t] || 10]));
   ciz("profil", `<h2>Öz profiliniz</h2><p>Kendinize 1-20 arası puan verin. Sonuçlar açılana kadar kimse görmez.</p>
-  <section>${ozellikler.map(t => olcek(t, form[t])).join("")}</section>
+  ${gruplar(ozellikler).map(([k, v]) => `<section><h3>${k}</h3>${v.map(t => olcek(t, form[t])).join("")}</section>`).join("")}
   ${dugme("profilKaydet", "Profili kaydet", "ana")}${dugme("ana", "Vazgeç")}`);
 }
 // Yalnızca henüz değerlendirilmemiş özellikleri sorar.
@@ -127,7 +138,7 @@ async function yenile() {
   }
   else if (!d.basladi) lobi();
   else if (ben.gonderdi) bekleme();
-  else if (ekran !== "puan" + d.tur) { hedefNo = 0; puanEkrani(); }
+  else if (ekran !== "puan" + d.tur) puanEkrani();
 }
 const uyeListesi = () => `<section>${D.uyeler.map(u => `<div>${u.gonderdi ? "✓" : "○"} ${esc(u.ad)}${u.id === D.ben ? " (siz)" : ""}</div>`).join("")}</section>`;
 function lobi() {
@@ -141,21 +152,26 @@ function bekleme() {
   ciz("bekle", `<h2>Kaydedildi (${D.sayi}/${D.kisi})</h2><p>Oda ${D.kod}, ${D.tur}. tur. Herkes gönderince sonuçlar kendiliğinden açılır.</p>${uyeListesi()}`);
 }
 function puanEkrani() {
-  const digerleri = D.uyeler.filter(u => u.id !== D.ben), h = digerleri[hedefNo];
-  const eski = taslak.tur === D.tur ? taslak.p : {};
-  taslak = { tur: D.tur, p: eski };
-  digerleri.forEach(u => { eski[u.id] ||= {}; D.ozellikler.forEach(t => eski[u.id][t] ||= 10); });
+  const digerleri = D.uyeler.filter(u => u.id !== D.ben), G = gruplar(D.ozellikler);
+  if (taslak.tur !== D.tur) taslak = { tur: D.tur, p: {} };
+  hedefNo = taslak.h || 0; katNo = taslak.k || 0;
+  digerleri.forEach(u => { taslak.p[u.id] ||= {}; D.ozellikler.forEach(t => taslak.p[u.id][t] ||= 10); });
+  const h = digerleri[hedefNo], [kat, liste_] = G[katNo], sonKat = katNo === G.length - 1;
+  const son = sonKat && hedefNo === digerleri.length - 1;
   ciz("puan" + D.tur, `<p>Oda ${D.kod}, ${D.tur}. tur, kişi ${hedefNo + 1}/${D.kisi - 1}</p><h2>${esc(h.ad)}</h2>
-  <section data-hedef="${h.id}">${D.ozellikler.map(t => olcek(t, eski[h.id][t])).join("")}</section>
-  ${dugme(hedefNo < D.kisi - 2 ? "ileri" : "gonder", hedefNo < D.kisi - 2 ? "Sonraki kişi" : "Puanları gönder", "ana")}
-  ${hedefNo ? dugme("geri", "Önceki kişi") : ""}`);
+  <div class="sira">${G.map(([k], i) => dugme("kat", k, i === katNo ? "sec" : "", i)).join("")}</div>
+  <section data-hedef="${h.id}"><h3>${kat} (${katNo + 1}/${G.length})</h3>${liste_.map(t => olcek(t, taslak.p[h.id][t])).join("")}</section>
+  <div class="alt">${hedefNo || katNo ? dugme("geri", "Geri") : ""}
+  ${dugme(son ? "gonder" : "ileri", son ? "Puanları gönder" : sonKat ? "Sonraki kişi" : "Sonraki: " + G[katNo + 1][0], "ana")}</div>`);
 }
+function git(h, k) { Object.assign(taslak, { h, k }); yaz("taslak_" + kod, taslak); ekran = ""; puanEkrani(); }
 
 /* ---------- Sonuçlar ---------- */
 function hesapla() {
+  const sirali = gruplar(D.ozellikler).flatMap(g => g[1]);
   return D.uyeler.map(u => {
     const verenler = D.uyeler.filter(v => v.id !== u.id);
-    const satirlar = D.ozellikler.map(t => {
+    const satirlar = sirali.map(t => {
       const p = verenler.map(v => D.puanlar[v.id][u.id][t]);
       const ort = p.reduce((a, b) => a + b, 0) / p.length, oz = u.profil[t];
       const olcu = p.length > 1 ? Math.max(...p) - Math.min(...p) : Math.abs(oz - p[0]);
@@ -164,14 +180,22 @@ function hesapla() {
     return { u, verenler, satirlar };
   });
 }
-// Alınan tüm puanların ortalamasına göre sıralama; 1 ondalıkta eşit olanlar aynı sırayı paylaşır.
-function siralama(S) {
-  const l = S.map(s => {
-    const p = s.satirlar.flatMap(r => r.p);
-    return { ad: s.u.ad, puan: (p.reduce((a, b) => a + b, 0) / p.length).toFixed(1) };
-  }).sort((a, b) => b.puan - a.puan || a.ad.localeCompare(b.ad, "tr"));
+const ortalama = l => l.reduce((a, b) => a + b, 0) / l.length;
+// Verilen özelliklerde alınan puanların ortalamasıyla sıralar; eşitler aynı sırayı paylaşır.
+function siralama(S, ozellikler) {
+  const l = S.map(s => ({ ad: s.u.ad, puan: ortalama(s.satirlar.filter(r => ozellikler.includes(r.t)).flatMap(r => r.p)).toFixed(1) }))
+    .sort((a, b) => b.puan - a.puan || a.ad.localeCompare(b.ad, "tr"));
   return l.map(x => `${l.findIndex(y => y.puan === x.puan) + 1}. ${x.ad} — ${x.puan} puan`);
 }
+const siralamalar = S => [["Genel sıralama", D.ozellikler], ...gruplar(D.ozellikler)].map(([k, v]) => [k, siralama(S, v)]);
+const gruplu = (satirlar, sutun, hucre) => gruplar(D.ozellikler).flatMap(([k, v]) =>
+  [`<tr><th colspan="${sutun}">${k}</th></tr>`, ...satirlar.filter(r => v.includes(r.t)).map(hucre)]);
+const farkTd = f => `<td class="${f > 0.04 ? "arti" : f < -0.04 ? "eksi" : ""}">${isaretli(f)}</td>`;
+const katOzet = s => gruplar(D.ozellikler).map(([k, v]) => {
+  const r = s.satirlar.filter(x => v.includes(x.t));
+  const ort = ortalama(r.map(x => x.ort)), oz = ortalama(r.map(x => x.oz));
+  return { k, ort, oz, fark: oz - ort };
+});
 function uc(s, sec) {
   const x = sec(...s.satirlar.map(r => r.olcu)), l = s.satirlar.filter(r => r.olcu === x).map(r => r.t);
   return `${l.slice(0, 3).join(", ")}${l.length > 3 ? ` ve ${l.length - 3} özellik daha` : ""} (fark ${x})`;
@@ -182,16 +206,18 @@ const tablo = (basliklar, satirlar) => `<div class="kaydir"><table><tr>${baslikl
 function sahneEkrani(a) {
   const s = hesapla()[D.sahne - 1], iki = D.kisi === 2;
   ciz(a, `<p>Karne, ${D.tur}. tur, profil ${D.sahne}/${D.kisi}</p><h1>${esc(s.u.ad)}</h1><div class="kod" id="sayac"></div>
-  <section><h3>Bireysel döküm</h3>${tablo(["Özellik", ...s.verenler.map(v => v.ad)],
-    s.satirlar.map(r => `<tr><td>${esc(r.t)}</td>${r.p.map(x => `<td>${x}</td>`).join("")}</tr>`))}</section>
-  <section><h3>Çevre ve öz karşılaştırma</h3>${tablo(["Özellik", "Çevre", "Öz", "Fark"],
-    s.satirlar.map(r => `<tr><td>${esc(r.t)}</td><td>${r.ort.toFixed(1)}</td><td>${r.oz}</td><td class="${r.fark > 0.04 ? "arti" : r.fark < -0.04 ? "eksi" : ""}">${isaretli(r.fark)}</td></tr>`))}</section>
+  <section><h3>Kategori özeti</h3>${tablo(["Kategori", "Çevre", "Öz", "Fark"],
+    katOzet(s).map(r => `<tr><td>${r.k}</td><td>${r.ort.toFixed(1)}</td><td>${r.oz.toFixed(1)}</td>${farkTd(r.fark)}</tr>`))}</section>
   <section>${iki ? "<small>İki kişilik oyunda fark, öz puan ile verilen puan arasındadır.</small>" : ""}
   <div>En çok tartışılan özellik: <b>${esc(uc(s, Math.max))}</b></div><div>En çok uzlaşılan özellik: <b>${esc(uc(s, Math.min))}</b></div></section>
-  ${dugme("atla", "Atla", "ana")}`);
+  <section><h3>Bireysel döküm</h3>${tablo(["Özellik", ...s.verenler.map(v => v.ad)],
+    gruplu(s.satirlar, s.verenler.length + 1, r => `<tr><td>${esc(r.t)}</td>${r.p.map(x => `<td>${x}</td>`).join("")}</tr>`))}</section>
+  <section><h3>Çevre ve öz karşılaştırma</h3>${tablo(["Özellik", "Çevre", "Öz", "Fark"],
+    gruplu(s.satirlar, 4, r => `<tr><td>${esc(r.t)}</td><td>${r.ort.toFixed(1)}</td><td>${r.oz}</td>${farkTd(r.fark)}</tr>`))}</section>
+  <div class="alt">${dugme("atla", "Atla", "ana")}</div>`);
 }
 function ozetEkrani(a) {
-  ciz(a, `<h1>Karne: Genel Özet</h1><h2>${D.tur}. tur sıralaması</h2><section>${siralama(hesapla()).map(x => `<h3>${esc(x)}</h3>`).join("")}</section>
+  ciz(a, `<h1>Karne: Genel Özet</h1><p>${D.tur}. tur</p>${siralamalar(hesapla()).map(([k, l]) => `<h2>${k}</h2><section>${l.map(x => `<h3>${esc(x)}</h3>`).join("")}</section>`).join("")}
   ${dugme("kopyala", "Metni Kopyala", "sec")} ${dugme("yeniTur", "Yeni Tur", "ana")}${dugme("profilim", "Profilim")} ${dugme("cik", "Ana ekrana dön")}`);
 }
 function atlaDurumu() {
@@ -210,10 +236,10 @@ function sayacYaz() {
 }
 function metin() {
   const S = hesapla();
-  return `Karne, oda ${D.kod}, ${D.tur}. tur\n` + S.map(s => `\n${s.u.ad}\n` + s.satirlar.map(r =>
+  return `Karne, oda ${D.kod}, ${D.tur}. tur\n` + S.map(s => `\n${s.u.ad}\n` + katOzet(s).map(r => `[${r.k}] çevre ${r.ort.toFixed(1)}, öz ${r.oz.toFixed(1)}, fark ${isaretli(r.fark)}\n`).join("") + s.satirlar.map(r =>
     `${r.t}: ${s.verenler.map((v, i) => `${v.ad} ${r.p[i]}`).join(", ")} | çevre ${r.ort.toFixed(1)}, öz ${r.oz}, fark ${isaretli(r.fark)}`).join("\n")
     + `\nEn çok tartışılan: ${uc(s, Math.max)}\nEn çok uzlaşılan: ${uc(s, Math.min)}`).join("\n")
-    + `\n\nSıralama\n${siralama(S).join("\n")}`;
+    + "\n\n" + siralamalar(S).map(([k, l]) => `${k}\n${l.join("\n")}`).join("\n\n");
 }
 
 /* ---------- Olaylar ---------- */
@@ -233,7 +259,7 @@ const isler = {
   kisi(n) { kisi = +n; kurEkrani(); },
   async baslat() { await rpc("baslat", { p_cihaz: cihaz, p_kod: kod }); haber(); await yenile(); },
   async atla() { await rpc("atla", { p_cihaz: cihaz, p_kod: kod, p_tur: D.tur, p_sahne: D.sahne }); haber(); await yenile(); },
-  hizli() { secili = HEPSI.slice(0, 8); kurEkrani(); },
+  hizli() { secili = [...HIZLI]; kurEkrani(); },
   sec(t) { secili = secili.includes(t) ? secili.filter(x => x !== t) : liste.filter(x => x === t || secili.includes(x)); kurEkrani(); },
   ekle() {
     const t = document.getElementById("yeni").value.trim();
@@ -245,15 +271,16 @@ const isler = {
     if (!secili.length) return bildir("En az bir özellik seçin");
     await profilTamamla(secili, async () => odayaGir(await rpc("oda_olustur", { p_cihaz: cihaz, p_ad: ad, p_ozellikler: secili, p_kisi: kisi })));
   },
-  profilim() { profilEkrani(Object.keys(profil), async () => { bildir("Profil güncellendi"); isler.ana(); haber(); }); },
+  profilim() { const hepsi = Object.keys(profil), guncel = hepsi.filter(t => HEPSI.includes(t) || D?.ozellikler.includes(t)); profilEkrani(guncel.length ? guncel : hepsi, async () => { bildir("Profil güncellendi"); isler.ana(); haber(); }); },
   async profilKaydet() {
     await rpc("profil_kaydet", { p_cihaz: cihaz, p_degerler: form });
     Object.assign(profil, form); yaz("profil", profil);
     ekran = ""; await sonraki();
   },
   adim(v, b) { const r = b.parentElement.querySelector("input"); r.value = +r.value + +v; r.dispatchEvent(new Event("input", { bubbles: true })); },
-  ileri() { hedefNo++; ekran = ""; puanEkrani(); },
-  geri() { hedefNo--; ekran = ""; puanEkrani(); },
+  ileri() { katNo < gruplar(D.ozellikler).length - 1 ? git(hedefNo, katNo + 1) : git(hedefNo + 1, 0); },
+  kat(i) { git(hedefNo, +i); },
+  geri() { katNo ? git(hedefNo, katNo - 1) : git(hedefNo - 1, gruplar(D.ozellikler).length - 1); },
   async gonder() {
     await rpc("gonder", { p_cihaz: cihaz, p_kod: kod, p_tur: D.tur, p_puanlar: taslak.p });
     haber(); await yenile();
